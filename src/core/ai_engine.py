@@ -3,6 +3,7 @@ import logging
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from src.core.prompt_manager import PromptManager
+from src.database.manager import DatabaseManager
 from src.utils.rate_limiter import rate_limiter
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, before_sleep_log
 
@@ -11,34 +12,78 @@ logger = logging.getLogger(__name__)
 
 class AIEngine:
     def __init__(self):
+        self.db = DatabaseManager()
         self.api_key = os.getenv("OPENROUTER_API_KEY")
         self.base_url = os.getenv("OPENROUTER_BASE_URL")
-        self.model_name = os.getenv("AI_MODEL_NAME")
+        self.prompt_manager = PromptManager()
+        self.preferred_model = None # Ghi nhớ model đang chạy tốt
         
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY is not set in .env file")
 
-        # OpenRouter uses OpenAI compatible API
-        # Tắt max_retries mặc định để tự điều tiết bằng tenacity
-        self.llm = ChatOpenAI(
+    def _get_llm(self, model_name: str):
+        """Khởi tạo một instance ChatOpenAI mới theo model chỉ định."""
+        return ChatOpenAI(
             openai_api_key=self.api_key,
             openai_api_base=self.base_url,
-            model_name=self.model_name,
+            model_name=model_name,
             temperature=0.7,
-            max_retries=0 
+            max_retries=0 # Tự xử lý retry bằng tenacity
         )
-        self.prompt_manager = PromptManager()
 
-    @retry(
-        stop=stop_after_attempt(5),
-        wait=wait_exponential(multiplier=2, min=10, max=60),
-        before_sleep=before_sleep_log(logger, logging.WARNING),
-        reraise=True
-    )
+    def _get_model_pool(self):
+        """Lấy danh sách model từ database."""
+        pool_str = self.db.get_setting("ai_model_pool", "")
+        if not pool_str:
+            # Fallback nếu DB trống
+            return [os.getenv("AI_MODEL_NAME", "google/gemma-2-9b-it:free")]
+        
+        models = [m.strip() for m in pool_str.split(",") if m.strip()]
+        
+        # Đưa model đang chạy tốt (preferred_model) lên đầu nếu có
+        if self.preferred_model in models:
+            models.remove(self.preferred_model)
+            models.insert(0, self.preferred_model)
+            
+        return models
+
     def _safe_invoke(self, messages):
-        """Hàm bọc invoke với cơ chế Rate Limiting và Retry chuyên nghiệp."""
-        rate_limiter.wait()
-        return self.llm.invoke(messages)
+        """Hàm bọc invoke với cơ chế Đa Model Failover và Rate Limiting."""
+        models = self._get_model_pool()
+        last_exception = None
+
+        for model in models:
+            logger.info(f"Using model: {model}")
+            llm = self._get_llm(model)
+            
+            # Thêm retry cho từng model trước khi bỏ cuộc sang model khác
+            @retry(
+                stop=stop_after_attempt(2),
+                wait=wait_exponential(multiplier=2, min=5, max=20),
+                before_sleep=before_sleep_log(logger, logging.WARNING),
+                reraise=True
+            )
+            def _attempt_invoke():
+                rate_limiter.wait()
+                return llm.invoke(messages)
+
+            try:
+                result = _attempt_invoke()
+                self.preferred_model = model # Lưu model hoạt động tốt
+                return result
+            except Exception as e:
+                last_exception = e
+                # Nếu là lỗi Rate Limit (429) hoặc lỗi quota, chuyển sang model tiếp theo
+                if "429" in str(e) or "quota" in str(e).lower() or "limit" in str(e).lower():
+                    logger.warning(f"Model {model} hit limit. Error: {e}. Trying next model...")
+                    continue
+                else:
+                    # Nếu lỗi khác (ví dụ: Prompt quá dài), báo lỗi luôn thay vì phí model tiếp theo
+                    raise e
+                    
+        # Nếu duyệt hết pool vẫn lỗi
+        logger.error("All models in pool failed or hit limits.")
+        raise last_exception
 
     def classify_trend(self, title: str, description: str, templates: list) -> dict:
         """

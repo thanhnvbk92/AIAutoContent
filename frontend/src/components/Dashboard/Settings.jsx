@@ -7,7 +7,12 @@ const API_BASE_URL = 'http://localhost:8000/api';
 
 export default function Settings() {
   const [templates, setTemplates] = useState([]);
-  const [automationSettings, setAutomationSettings] = useState({ auto_pilot_interval: 120, batch_limit: 10 });
+  const [automationSettings, setAutomationSettings] = useState({ 
+    auto_pilot_interval: 120, 
+    batch_limit: 10,
+    ai_model_pool: '' 
+  });
+  const [newModel, setNewModel] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
   const [isSavingAutomation, setIsSavingAutomation] = useState(false);
@@ -30,6 +35,24 @@ export default function Settings() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAddModel = () => {
+    if (!newModel.trim()) return;
+    const currentPool = automationSettings.ai_model_pool ? automationSettings.ai_model_pool.split(',') : [];
+    if (!currentPool.includes(newModel.trim())) {
+      const updatedPool = [...currentPool, newModel.trim()].join(',');
+      setAutomationSettings({ ...automationSettings, ai_model_pool: updatedPool });
+    }
+    setNewModel('');
+  };
+
+  const removeModel = (modelToRemove) => {
+    const updatedPool = automationSettings.ai_model_pool
+      .split(',')
+      .filter(m => m !== modelToRemove)
+      .join(',');
+    setAutomationSettings({ ...automationSettings, ai_model_pool: updatedPool });
   };
 
   const updateCategoryId = async (templateId, newId) => {
@@ -69,8 +92,8 @@ export default function Settings() {
                 <Zap size={24} />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-white">Cấu hình Tự động hóa (Full Auto-Pilot)</h2>
-                <p className="text-sm text-slate-400">Điều chỉnh chu kỳ vận hành và quy mô nội dung của hệ thống</p>
+                <h2 className="text-xl font-bold text-white">Cấu hình Hệ thống (Full Auto-Pilot)</h2>
+                <p className="text-sm text-slate-400">Điều chỉnh chu kỳ vận hành, quy mô nội dung và Model AI dự phòng</p>
               </div>
             </div>
             
@@ -84,7 +107,7 @@ export default function Settings() {
             </button>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-bold text-slate-300">
                 <Clock size={16} className="text-amber-400" />
@@ -95,15 +118,14 @@ export default function Settings() {
                 value={automationSettings.auto_pilot_interval}
                 onChange={(e) => setAutomationSettings({...automationSettings, auto_pilot_interval: parseInt(e.target.value)})}
                 className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-amber-500 transition-all"
-                placeholder="Ví dụ: 120 (tương đương 2 tiếng)"
+                placeholder="Ví dụ: 120"
               />
-              <p className="text-[10px] text-slate-500 italic">Hệ thống sẽ thức dậy sau mỗi khoảng thời gian này để kiểm tra bài viết mới.</p>
             </div>
 
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-bold text-slate-300">
                 <Database size={16} className="text-amber-400" />
-                Giới hạn bài viết mỗi lượt
+                Giới hạn bài mỗi lượt
               </label>
               <input 
                 type="number"
@@ -112,8 +134,57 @@ export default function Settings() {
                 className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-amber-500 transition-all"
                 placeholder="Ví dụ: 10"
               />
-              <p className="text-[10px] text-slate-500 italic">Số lượng tối đa các bài viết được xử lý trong mỗi chu kỳ (Batch size).</p>
             </div>
+
+            <div className="space-y-3">
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-300">
+                <Cpu size={16} className="text-amber-400" />
+                Model AI Hiện tại (Ưu tiên)
+              </label>
+              <div className="px-4 py-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                 <span className="text-emerald-400 font-mono text-xs">{automationSettings.ai_model_pool.split(',')[0] || 'Chưa cấu hình'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* AI Model Pool Manager */}
+          <div className="pt-6 border-t border-white/5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-300 flex items-center gap-2">
+              <Cpu size={16} className="text-amber-500" />
+              AI Model Pool (Tự động Failover khi lỗi 429)
+            </h3>
+            
+            <div className="flex flex-wrap gap-2 mb-4">
+              {automationSettings.ai_model_pool.split(',').filter(m => m).map((model, idx) => (
+                <div key={idx} className="flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded-full group">
+                  <span className="text-xs text-slate-300">{model}</span>
+                  <button 
+                    onClick={() => removeModel(model)}
+                    className="text-slate-500 hover:text-red-400 transition-colors"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <input 
+                type="text"
+                value={newModel}
+                onChange={(e) => setNewModel(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleAddModel()}
+                className="flex-1 bg-slate-800/50 border border-white/10 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                placeholder="Nhập tên model OpenRouter (ví dụ: meta-llama/llama-3-8b-instruct:free)"
+              />
+              <button 
+                onClick={handleAddModel}
+                className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all"
+              >
+                Thêm Model
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500 italic">Thêm nhiều model để hệ thống tự động chuyển đổi nếu model chính bị giới hạn yêu cầu (Rate Limit).</p>
           </div>
         </div>
 

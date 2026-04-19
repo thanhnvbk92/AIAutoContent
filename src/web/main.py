@@ -186,20 +186,24 @@ async def add_topic(payload: TopicCreate, db: DatabaseManager = Depends(get_db_m
 class SettingUpdate(BaseModel):
     auto_pilot_interval: int
     batch_limit: int
+    ai_model_pool: str
 
 @app.get("/api/settings")
 async def get_settings(db: DatabaseManager = Depends(get_db_manager)):
     interval = db.get_setting("auto_pilot_interval", "120")
     limit = db.get_setting("batch_limit", "10")
+    pool = db.get_setting("ai_model_pool", "google/gemma-2-9b-it:free,meta-llama/llama-3-8b-instruct:free")
     return {
         "auto_pilot_interval": int(interval),
-        "batch_limit": int(limit)
+        "batch_limit": int(limit),
+        "ai_model_pool": pool
     }
 
 @app.post("/api/settings")
 async def update_settings(payload: SettingUpdate, db: DatabaseManager = Depends(get_db_manager)):
     db.set_setting("auto_pilot_interval", str(payload.auto_pilot_interval), "Chu kỳ chạy tự động (phút)")
     db.set_setting("batch_limit", str(payload.batch_limit), "Số lượng bài viết mỗi lượt")
+    db.set_setting("ai_model_pool", payload.ai_model_pool, "Danh sách Model AI dự phòng")
     
     # Reload Scheduler với thông số mới
     scheduler_service.restart(new_interval_minutes=payload.auto_pilot_interval)
