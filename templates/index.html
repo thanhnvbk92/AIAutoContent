@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Auto Content Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+    <nav class="bg-blue-600 p-4 text-white shadow-lg">
+        <div class            class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">🚀 AI Auto Content</h1>
+            <div class="space-x-4">
+                <a href="/" class="hover:underline">Dashboard</a>
+                <a href="#" class="hover:underline">Content Library</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto mt-10 p-4">
+        <!-- Stats Section -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="bg-white p-6 rounded-lg shadow-md border-l-4 border-blue-500">
+                <h3 class="text-gray-500 text-sm uppercase font-bold">Tổng Topics</h3>
+                <p class="text-3xl font-semibold">{{ stats.total_topics }}</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md border-l-4 border-yellow-500">
+                <h3 class="text-gray-500 text-sm uppercase font-bold">Đang chờ (Pending)</h3>
+                <p class="text-3xl font-semibold text-yellow-600">{{ stats.pending }}</p>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md border-l-4 border-green-500">
+                <h3 class="text-gray-500 text-sm uppercase font-bold">Đã hoàn thành</h3>
+                <p class="text-3xl font-semibold text-green-600">{{ stats.completed }}</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            <!-- Left Column: Form Add Topic -->
+            <div class="lg:col-span-1">
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-bold mb-4 text-gray-700">➕ Thêm Topic Mới</h2>
+                    <form action="/topics/add" method="post" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Từ khóa (Keyword)</label>
+                            <input type="text" name="keyword" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500" placeholder="Ví dụ: AI in Healthcare">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Mô tả (Description)</label>
+                            <textarea name="description" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500" placeholder="Mô tả chi tiết chủ đề..."></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200">Thêm vào hàng chờ</button>
+                    </form>
+
+                    <hr class="my-6">
+
+                    <form action="/run-pipeline" method="get">
+                        <button type="submit" class="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition duration-200 font-bold">
+                            ⚡ Chạy Pipeline Ngay Lập Tức
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Topic List -->
+            <div class="lg:col-span-2">
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-bold mb-4 text-gray-700">📋 Danh sách Topics</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Keyword</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Trạng thái</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ngày tạo</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                {% for topic in topics %}
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ topic.id }}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ topic.keyword }}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                                            {% if topic.status == 'pending' %} bg-yellow-100 text-yellow-800 
+                                            {% elif topic.status == 'processing' %} bg-blue-100 text-blue-800 
+                                            {% elif topic.status == 'completed' %} bg-green-100 text-green-800 
+                                            {% else %} bg-red-100 text-red-800 {% endif %}">
+                                            {{ topic.status.upper() }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ topic.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                </tr>
+                                {% endfor %}
+                                {% if not topics %}
+                                <tr>
+                                    <td colspan="4" class="px-6 py-10 text-center text-gray-500 italic">Chưa có topic nào trong hàng chờ.</td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Project Dependencies
+# Database
+psycopg2-binary
+sqlalchemy
+
+# AI & Prompting
+langchain
+openai
+
+# Scheduling & Utils
+apscheduler
+python-dotenv
+pydantic
+feedparser
+
+# Web & API
+fastapi
+uvicorn
+jinja2
+python-multipart

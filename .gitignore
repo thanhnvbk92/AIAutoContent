@@ -1,0 +1,27 @@
+# Environment variables
+.env
+
+# Database
+*.sqlite
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env
+
+# Frontend
+node_modules/
+dist/
+build/
+.DS_Store
+
+# Logs
+*.log
+
+# System
+.system/
+.gemini/
